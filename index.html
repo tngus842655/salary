@@ -96,9 +96,13 @@
   .seg.on { fill: var(--led); }
   .track { position: relative; height: 46px; margin-top: 12px; border-bottom: 4px dotted var(--go-off); }
   .track::after { content: ""; position: absolute; left: 0; bottom: -4px; width: calc(var(--progress) * 100%); border-bottom: 4px dotted var(--go); }
-  .horse { position: absolute; bottom: 3px; left: calc(var(--progress) * (100% - var(--horse))); width: var(--horse); height: calc(var(--horse) * 14 / 22); fill: var(--go); }
-  .horse path { display: none; }
-  .horse path.on { display: block; }
+  .horse { position: absolute; bottom: 3px; left: calc(var(--progress) * (100% - var(--horse))); width: var(--horse); height: calc(var(--horse) * 14 / 22); fill: var(--go); overflow: visible; }
+  .horse > * { display: none; }
+  .horse > .on { display: block; }
+  .zzz { animation: doze 4s linear infinite backwards; }
+  .zzz:nth-of-type(3) { animation-delay: .7s; }
+  .zzz:nth-of-type(4) { animation-delay: 1.4s; }
+  @keyframes doze { 0%, 80%, 100% { opacity: 0; } 10%, 65% { opacity: 1; } }
   .times { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 18px; font-variant-numeric: tabular-nums; }
   .times strong { font-weight: 400; color: #fff; }
 
@@ -160,7 +164,7 @@
     main { margin-top: -220px; }
     .track { height: 60px; }
   }
-  @media (prefers-reduced-motion: reduce) { .scenery { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .scenery, .zzz { animation: none; } }
 </style>
 </head>
 <body>
@@ -349,10 +353,33 @@ const HORSE_LEGS = [
   ["....####..####........", ".....#.##.##.#........", "......##.##.##........", ".......#.#............"],
   ["...####.....####......", "..#..##......#.##.....", ".##...#.....##..##....", "......##....#........."],
 ];
-$("horse").innerHTML = HORSE_LEGS.map((legs) => {
-  const dots = [...HORSE_BODY, ...legs].flatMap((row, y) => [...row].map((c, x) => (c === "#" ? `M${x} ${y}h.86v.86h-.86z` : "")));
-  return `<path d="${dots.join("")}"/>`;
-}).join("");
+const HORSE_ASLEEP = [
+  "......................",
+  "......................",
+  "......................",
+  ".............#.#......",
+  "............#####.....",
+  "...........#######....",
+  "..........#########...",
+  ".........######.####..",
+  "..############...###..",
+  ".#############....##..",
+  "##.###########........",
+  "#..############.......",
+  "#..##############.....",
+  "#..######..#######....",
+];
+const Z_SMALL = ["####", "..#.", ".#..", "####"];
+const Z_BIG = ["#####", "...#.", "..#..", ".#...", "#####"];
+
+function dots(rows, left = 0, top = 0, name = "") {
+  const squares = rows.flatMap((row, y) => [...row].map((c, x) => (c === "#" ? `M${left + x} ${top + y}h.86v.86h-.86z` : "")));
+  return `<path class="${name}" d="${squares.join("")}"/>`;
+}
+
+// 그림 순서: 서 있는 말, 달리는 말들, 자는 말
+$("horse").innerHTML = HORSE_LEGS.map((legs) => dots([...HORSE_BODY, ...legs])).join("")
+  + `<g>${dots(HORSE_ASLEEP)}${dots(Z_SMALL, 21, 4, "zzz")}${dots(Z_SMALL, 27, 1, "zzz")}${dots(Z_BIG, 33, -2, "zzz")}</g>`;
 let frame = 0;
 let mini = null; // 떠 있는 작은 창
 let lastState = null; // 근무가 끝나는 순간을 알아내려고 기억하는 직전 상태
@@ -387,7 +414,7 @@ function drawMeter(page, pay, amount, highest, label) {
     done: () => "수고하셨습니다",
     off: () => pay.holiday ?? "푹 쉬세요",
   }[pay.state](), page);
-  [...$("horse", page).children].forEach((path, i) => path.classList.toggle("on", i === frame));
+  [...$("horse", page).children].forEach((pose, i) => pose.classList.toggle("on", i === frame));
 }
 
 function render() {
@@ -398,7 +425,8 @@ function render() {
   const amount = off ? pay.month : pay.today;
   const monthLabel = `${pay.monthNumber}월에 번 돈`;
 
-  frame = working && !calm.matches ? (frame % (HORSE_LEGS.length - 1)) + 1 : 0;
+  if (off) frame = HORSE_LEGS.length;
+  else frame = working && !calm.matches ? (frame % (HORSE_LEGS.length - 1)) + 1 : 0;
   const finished = lastState === "work" && !working;
   lastState = pay.state;
   for (const page of mini ? [document, mini.document] : [document]) {

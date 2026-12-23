@@ -114,7 +114,35 @@
   .mini .amount svg { height: 41vh; }
   .mini .amount b { font-size: clamp(18px, 12vh, 40px); }
   .mini .track { height: 19vh; margin: 0; }
+  .mini .zzz { transform: translateY(3px); } /* 숫자가 바로 위에 있어서 조금 내린다. */
   .mini .times { margin: 0; font-size: clamp(14px, 9vh, 24px); line-height: 1.2; }
+  /* 진하기: 낮출수록 색이 빠지면서 창 제목줄과 같은 색에 묻힌다. 말은 움직여서 눈에 띄므로 먼저 사라진다. */
+  .mini { --strength: 1; background: color-mix(in srgb, var(--case) calc(var(--strength) * 100%), var(--fade-to, #202124)); }
+  .mini .meter { background: none; }
+  .mini :is(.amount-head p, .amount, .track, .times) { opacity: var(--strength); filter: grayscale(calc(1 - var(--strength))); }
+  .mini .meter .track { opacity: calc((var(--strength) - .4) * 2.5); }
+  /* 마우스를 올리면 또렷해진다. 막대를 만지는 동안에는 실제로 보일 모습을 그대로 보여 준다. */
+  .mini:hover:not(:has(input:hover, input:active)) :is(.amount-head p, .amount, .track, .times) { opacity: 1; }
+  .tools, .tools label { display: flex; align-items: center; gap: 6px; }
+  .tools { gap: 9px; font-size: .85em; }
+  .tools input { appearance: none; width: 72px; min-width: 0; height: 16px; margin: 0; background: none; color: inherit; cursor: pointer; }
+  .tools input::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: color-mix(in srgb, currentColor 40%, transparent); }
+  .tools input::-moz-range-track { height: 3px; border-radius: 2px; background: color-mix(in srgb, currentColor 40%, transparent); }
+  .tools input::-webkit-slider-thumb { appearance: none; width: 11px; height: 11px; margin-top: -4px; border-radius: 50%; background: currentColor; }
+  .tools input::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: currentColor; }
+  .mini button { padding: 0; border: 1px solid color-mix(in srgb, currentColor 60%, transparent); background: none; color: inherit; font: inherit; cursor: pointer; }
+  .mini .dot { width: 16px; height: 16px; border-radius: 50%; }
+  .tools .dot { background: linear-gradient(135deg, #fff 50%, #6d7177 50%); }
+  .mini:has(.palette:not([hidden])) .track { visibility: hidden; }
+  .palette { position: absolute; inset: auto 0 0; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 9px; height: 40%; background: inherit; color: var(--case-text); font: 14px var(--sign); }
+  .palette .dot { width: 20px; height: 20px; }
+  .palette .dot[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 2px; }
+  .palette .pick { height: 24px; padding: 0 8px; border-radius: 5px; }
+  /* 밝은 배경을 고르면 글자와 숫자를 어둡게 바꾼다. */
+  .tinted { --led-off: transparent; }
+  .light { --case-text: #45494e; --led: #cf3520; --go: #1c8f47; --go-off: #0000002b; }
+  .light .times strong { color: inherit; }
+  .faded:not(:hover, :has(:focus-visible)) .tools { visibility: hidden; }
 
   /* 퇴근 순간에만 잠깐 얹는 폭죽 */
   .fireworks { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; image-rendering: pixelated; }
@@ -149,6 +177,14 @@
   .check input { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); cursor: pointer; }
   .error { color: var(--alert); font-weight: 700; }
   .error:empty { display: none; }
+  .button { display: block; width: 100%; min-height: 48px; margin: 12px 0 0; padding: 0 12px; border: 2px solid var(--ink); border-radius: 0; background: var(--ink); color: #fff; font: 700 17px var(--receipt); cursor: pointer; }
+  .plain { background: none; color: var(--ink); }
+  .share { width: min(100% - 32px, 400px); max-height: calc(100dvh - 24px); padding: 16px; border: 0; border-radius: 12px; background: var(--paper); color: var(--ink); }
+  .share::backdrop { background: rgb(23 19 14 / .72); }
+  .share img { display: block; width: 100%; height: auto; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pair .button { padding: 0 4px; }
+  .share p { margin-top: 12px; font-size: 15px; text-align: center; }
   .rule { margin-top: 16px; padding-top: 16px; border-top: 2px dashed var(--paper-line); font-size: 15px; }
   .rule ~ p { margin-top: 8px; font-size: 15px; }
   .rule ~ p a { color: inherit; }
@@ -231,17 +267,28 @@
         <p id="error" class="error wide" role="alert"></p>
       </div>
     </details>
+    <button id="share-open" class="button" type="button">지금 상태 자랑하기</button>
     <p class="rule">월급을 이번 달 일하는 날<span id="workdays"></span>로 나누고, 출근부터 퇴근까지 고르게 올립니다. 점심시간도 근무 시간에 넣습니다.</p>
     <p>입력한 내용은 이 기기에만 저장되고 다른 곳으로 보내지 않습니다.</p>
     <p>방문자 수를 알기 위해 <a href="https://www.google.com/policies/privacy/partners/" target="_blank" rel="noopener">구글 애널리틱스</a>를 쓰며, 이때 쿠키가 저장됩니다.</p>
   </section>
 </main>
 
+<dialog id="share" class="share" aria-label="지금 상태 자랑하기">
+  <img id="share-image" width="1080" height="1080" alt="">
+  <p id="share-note" role="status"></p>
+  <button id="share-picture" class="button" type="button">그림 보내기</button>
+  <div class="pair">
+    <button id="share-link" class="button plain" type="button">주소 보내기</button>
+    <button id="share-close" class="button plain" type="button">닫기</button>
+  </div>
+</dialog>
+
 <script src="holidays.js"></script>
 <script src="pay.js"></script>
 <script>
 const $ = (id, page = document) => page.getElementById(id);
-const STORE = "salary-counter";
+const STORE = "salary-counter", MINI_STORE = "salary-counter-mini";
 const DEFAULTS = { salary: 3_000_000, start: 9 * 60, end: 18 * 60, days: [1, 2, 3, 4, 5], worksHolidays: false };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const pageTitle = document.title;
@@ -382,6 +429,7 @@ $("horse").innerHTML = HORSE_LEGS.map((legs) => dots([...HORSE_BODY, ...legs])).
   + `<g>${dots(HORSE_ASLEEP)}${dots(Z_SMALL, 21, 4, "zzz")}${dots(Z_SMALL, 27, 1, "zzz")}${dots(Z_BIG, 33, -2, "zzz")}</g>`;
 let frame = 0;
 let mini = null; // 떠 있는 작은 창
+const look = loadLook(); // 작은 창의 진하기와 배경색
 let lastState = null; // 근무가 끝나는 순간을 알아내려고 기억하는 직전 상태
 
 /* ---------- 화면 ---------- */
@@ -417,9 +465,13 @@ function drawMeter(page, pay, amount, highest, label) {
   [...$("horse", page).children].forEach((pose, i) => pose.classList.toggle("on", i === frame));
 }
 
-function render() {
+function snapshot() {
   const holidays = settings.worksHolidays ? {} : window.HOLIDAYS;
-  const pay = PAY.snapshot({ ...settings, holidays }, new Date());
+  return PAY.snapshot({ ...settings, holidays }, new Date());
+}
+
+function render() {
+  const pay = snapshot();
   const off = pay.state === "off";
   const working = pay.state === "work";
   const amount = off ? pay.month : pay.today;
@@ -431,7 +483,7 @@ function render() {
   lastState = pay.state;
   for (const page of mini ? [document, mini.document] : [document]) {
     drawMeter(page, pay, amount, off ? settings.salary : pay.daily, off ? monthLabel : "오늘 번 돈");
-    if (finished) celebrate(page);
+    if (finished && (page === document || !lowKey())) celebrate(page);
   }
 
   document.body.classList.toggle("driving", working);
@@ -444,7 +496,8 @@ function render() {
   setText("workdays", ` ${pay.workdays}일`);
 
   // 다른 탭을 보고 있을 때만 탭 제목에 금액을 띄운다. 검색 결과에 금액이 제목으로 잡히지 않게 하려는 것이기도 하다.
-  document.title = document.hidden ? `${won(amount)}원 | 월급 카운터` : pageTitle;
+  // 작은 창을 눈에 띄지 않게 해 둔 동안에는 탭 제목에도 띄우지 않는다.
+  document.title = document.hidden && !(mini && lowKey()) ? `${won(amount)}원 | 월급 카운터` : pageTitle;
 }
 
 /* ---------- 퇴근 폭죽 ---------- */
@@ -530,6 +583,64 @@ function tickInWorker(on) {
   }
 }
 
+/* 작은 창 꾸미기: 남의 눈에 띄지 않도록 진하기와 배경색을 바꾼다. */
+const TINTS = [[null, "까만색"], ["#ffffff", "흰색"], ["#f0f0f0", "밝은 회색"], ["#a8c2d9", "하늘색"], ["#3c3f44", "진한 회색"]];
+const lowKey = () => look.strength < 1 || look.color !== null;
+
+function loadLook() {
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(MINI_STORE)); } catch { /* 저장소를 못 쓰거나 값이 깨졌으면 기본 모습으로 연다. */ }
+  return {
+    strength: kept?.strength >= 0.1 && kept.strength <= 1 ? kept.strength : 1,
+    color: /^#[0-9a-f]{6}$/i.test(kept?.color) ? kept.color : null,
+  };
+}
+
+function isLight(color) {
+  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+  return red * 0.299 + green * 0.587 + blue * 0.114 > 128;
+}
+
+function dressMini(change = {}) {
+  Object.assign(look, change);
+  const { style, classList } = mini.document.body;
+  style.setProperty("--strength", look.strength);
+  for (const name of ["--case", "--fade-to"]) if (look.color) style.setProperty(name, look.color); else style.removeProperty(name);
+  classList.toggle("tinted", look.color !== null);
+  classList.toggle("light", look.color !== null && isLight(look.color));
+  classList.toggle("faded", lowKey());
+  for (const dot of mini.document.querySelectorAll(".palette .dot")) dot.setAttribute("aria-pressed", dot.dataset.color === (look.color ?? ""));
+  try { localStorage.setItem(MINI_STORE, JSON.stringify(look)); } catch { /* 저장이 막혀 있어도 이번에는 적용된다. */ }
+}
+
+function addMiniTools(page) {
+  const tools = page.createElement("div");
+  tools.className = "tools";
+  tools.innerHTML = `<button type="button" class="dot" aria-label="배경색" title="배경색" aria-expanded="false"></button><label>진하기<input type="range" min="10" max="100" step="5" value="${look.strength * 100}"></label>`;
+  page.querySelector(".amount-head").append(tools);
+
+  const palette = page.createElement("div");
+  palette.className = "palette";
+  palette.hidden = true;
+  palette.innerHTML = TINTS.map(([color, name]) => `<button type="button" class="dot" data-color="${color ?? ""}" aria-label="${name}" title="${name}" style="background: ${color ?? "#16130f"}"></button>`).join("")
+    + (page.defaultView.EyeDropper ? '<button type="button" class="pick" title="화면에서 원하는 곳을 누르면 그 색으로 바뀝니다">화면에서 찍기</button>' : "");
+  page.body.append(palette);
+
+  const opener = tools.querySelector(".dot");
+  const show = (open) => { palette.hidden = !open; opener.setAttribute("aria-expanded", open); };
+  opener.addEventListener("click", () => show(palette.hidden));
+  page.documentElement.addEventListener("mouseleave", () => show(false));
+  tools.querySelector("input").addEventListener("input", (event) => dressMini({ strength: event.target.value / 100 }));
+  palette.addEventListener("click", async ({ target }) => {
+    if (target.matches(".dot")) dressMini({ color: target.dataset.color || null });
+    if (!target.matches(".pick")) return;
+    try {
+      const { sRGBHex } = await new page.defaultView.EyeDropper().open();
+      if (mini) dressMini({ color: sRGBHex });
+    } catch { /* Esc로 그만두면 색을 그대로 둔다. */ }
+  });
+}
+
 async function openMini() {
   const opened = await documentPictureInPicture.requestWindow({ width: 340, height: 240 });
   const page = opened.document;
@@ -538,12 +649,14 @@ async function openMini() {
   for (const style of document.querySelectorAll('style, link[rel="stylesheet"]')) page.head.append(style.cloneNode(true));
   page.body.className = "mini";
   page.body.append($("meter").cloneNode(true));
+  addMiniTools(page);
   opened.addEventListener("pagehide", () => {
     mini = null;
     $("mini-switch").checked = false;
     tickInWorker(false);
   }, { once: true });
   mini = opened;
+  dressMini();
   tickInWorker(true);
 }
 
@@ -587,5 +700,6 @@ if (!handheld && "documentPictureInPicture" in window) {
 document.addEventListener("visibilitychange", render);
 render();
 </script>
+<script src="share.js"></script>
 </body>
 </html>

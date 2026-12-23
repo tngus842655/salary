@@ -8,6 +8,7 @@
 <link rel="canonical" href="https://tngus842655.github.io/salary/">
 <link rel="icon" type="image/png" sizes="192x192" href="images/icon.png">
 <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<link rel="manifest" href="app.webmanifest">
 <meta name="theme-color" content="#5fa3ee">
 <meta property="og:type" content="website">
 <meta property="og:title" content="실시간 월급 카운터 | 지금 이 순간까지 번 돈">
@@ -179,6 +180,7 @@
   .error:empty { display: none; }
   .button { display: block; width: 100%; min-height: 48px; margin: 12px 0 0; padding: 0 12px; border: 2px solid var(--ink); border-radius: 0; background: var(--ink); color: #fff; font: 700 17px var(--receipt); cursor: pointer; }
   .plain { background: none; color: var(--ink); }
+  .tip { margin-top: 16px; font-size: 15px; }
   .share { width: min(100% - 32px, 400px); max-height: calc(100dvh - 24px); padding: 16px; border: 0; border-radius: 12px; background: var(--paper); color: var(--ink); }
   .share::backdrop { background: rgb(23 19 14 / .72); }
   .share img { display: block; width: 100%; height: auto; }
@@ -268,6 +270,8 @@
       </div>
     </details>
     <button id="share-open" class="button" type="button">지금 상태 자랑하기</button>
+    <button id="install" class="button plain" type="button" hidden>앱으로 설치하기</button>
+    <p id="autostart" class="tip" hidden>컴퓨터를 켤 때 저절로 열리게 하려면 창 위쪽&nbsp;⋮&nbsp;메뉴의 앱 정보에서 설정을 열고 <b>로그인 시 앱 실행</b>을 켜세요.</p>
     <p class="rule">월급을 이번 달 일하는 날<span id="workdays"></span>로 나누고, 출근부터 퇴근까지 고르게 올립니다. 점심시간도 근무 시간에 넣습니다.</p>
     <p>입력한 내용은 이 기기에만 저장되고 다른 곳으로 보내지 않습니다.</p>
     <p>방문자 수를 알기 위해 <a href="https://www.google.com/policies/privacy/partners/" target="_blank" rel="noopener">구글 애널리틱스</a>를 쓰며, 이때 쿠키가 저장됩니다.</p>
@@ -696,6 +700,22 @@ if (!handheld && "documentPictureInPicture" in window) {
     else mini?.close();
   });
 }
+
+/* ---------- 앱으로 설치: 크롬, 엣지, 삼성 인터넷 등에서만 된다 ---------- */
+// 브라우저는 설치할 수 있고 아직 설치하지 않았을 때만 이 이벤트를 보낸다. 받은 이벤트로는 설치 창을 한 번만 띄울 수 있다.
+let installer = null;
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installer = event;
+  $("install").hidden = false;
+});
+$("install").addEventListener("click", () => {
+  $("install").hidden = true;
+  installer.prompt();
+});
+window.addEventListener("appinstalled", () => { $("install").hidden = true; }); // 주소창에 있는 설치 단추로 설치했을 때
+// 자동 실행은 사이트가 켤 수 없고 사용자가 브라우저의 앱 설정에서 켜야 해서, 설치한 앱에서만 방법을 알려 준다.
+$("autostart").hidden = handheld || !matchMedia("(display-mode: standalone)").matches;
 
 document.addEventListener("visibilitychange", render);
 render();

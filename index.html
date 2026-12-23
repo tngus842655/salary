@@ -101,6 +101,9 @@
   .mini .track { height: 19vh; margin: 0; }
   .mini .times { margin: 0; font-size: clamp(14px, 9vh, 24px); line-height: 1.2; }
 
+  /* 퇴근 순간에만 잠깐 얹는 폭죽 */
+  .fireworks { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; image-rendering: pixelated; }
+
   /* 미터기 아래로 나오는 영수증 */
   .receipt { width: min(100% - 24px, 440px); margin: 0 auto; padding: 34px 20px 30px; background: var(--paper);
     --tooth: 12px; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%; }
@@ -259,6 +262,7 @@ $("fields").addEventListener("input", () => {
   for (const id of ["salary", "start", "end"]) $(id).setAttribute("aria-invalid", problem?.[0] === id);
   if (problem) return;
   settings = next;
+  lastState = null; // 시간을 고쳐서 퇴근이 된 것은 축하하지 않는다.
   try { localStorage.setItem(STORE, JSON.stringify(next)); } catch { /* 저장이 막혀 있어도 계산은 계속한다. */ }
   render();
 });
@@ -327,6 +331,7 @@ $("horse").innerHTML = HORSE_LEGS.map((legs) => {
 }).join("");
 let frame = 0;
 let mini = null; // 떠 있는 작은 창
+let lastState = null; // 근무가 끝나는 순간을 알아내려고 기억하는 직전 상태
 
 /* ---------- 화면 ---------- */
 function setText(id, text, page) {
@@ -369,8 +374,11 @@ function render() {
   const monthLabel = `${pay.monthNumber}월에 번 돈`;
 
   frame = working && !calm.matches ? (frame % (HORSE_LEGS.length - 1)) + 1 : 0;
+  const finished = lastState === "work" && !working;
+  lastState = pay.state;
   for (const page of mini ? [document, mini.document] : [document]) {
     drawMeter(page, pay, amount, off ? settings.salary : pay.daily, off ? monthLabel : "오늘 번 돈");
+    if (finished) celebrate(page);
   }
 
   document.body.classList.toggle("driving", working);
@@ -384,6 +392,67 @@ function render() {
 
   // 다른 탭을 보고 있을 때만 탭 제목에 금액을 띄운다. 검색 결과에 금액이 제목으로 잡히지 않게 하려는 것이기도 하다.
   document.title = document.hidden ? `${won(amount)}원 | 월급 카운터` : pageTitle;
+}
+
+/* ---------- 퇴근 폭죽 ---------- */
+const SPARK_COLORS = ["#ffffff", "#ffd84a", "#ff5a43", "#6df09a", "#ffa3c7"];
+const PARTY_MS = 7500, RISE_MS = 650, BURST_MS = 1700;
+
+// page는 원래 화면이나 작은 창의 document. 화면이 가려져 있으면 다시 보일 때 시작한다.
+function celebrate(page) {
+  if (calm.matches) return;
+  const view = page.defaultView;
+  const dot = page === document ? 4 : 3;
+  const canvas = page.createElement("canvas");
+  const width = canvas.width = Math.floor(page.documentElement.clientWidth / dot);
+  const height = canvas.height = Math.floor(($("meter", page).getBoundingClientRect().bottom + view.scrollY) / dot);
+  canvas.className = "fireworks";
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.style.width = `${width * dot}px`;
+  page.body.append(canvas);
+
+  const between = (low, high) => low + Math.random() * (high - low);
+  const reach = Math.min(34, height * 0.32);
+  const count = 10 + Math.round(Math.min(14, width / 25)); // 넓은 화면일수록 많이
+  const shells = Array.from({ length: count + 6 }, (_, i) => ({
+    at: i < count ? (i * 4300) / count + between(0, 160) : 4900 + between(0, 250), // 끝에는 여러 발을 한꺼번에
+    x: width * between(0.06, 0.94),
+    y: height * between(0.1, 0.55),
+    color: SPARK_COLORS[i % SPARK_COLORS.length],
+    core: SPARK_COLORS[(i + 1) % SPARK_COLORS.length],
+    sparks: Array.from({ length: 36 }, (_, n) => ({ core: n >= 24, angle: (n / (n < 24 ? 24 : 12)) * Math.PI * 2 + between(-0.08, 0.08), reach: reach * (n < 24 ? between(0.8, 1.05) : between(0.35, 0.5)) })),
+  }));
+
+  const pen = canvas.getContext("2d");
+  const plot = (x, y, size = 1) => pen.fillRect(Math.round(x), Math.round(y), size, size);
+  let start = null;
+  function draw(time) {
+    start ??= time;
+    pen.clearRect(0, 0, width, height);
+    for (const shell of shells) {
+      const age = time - start - shell.at;
+      if (age < 0 || age > RISE_MS + BURST_MS) continue;
+      pen.fillStyle = shell.color;
+      if (age < RISE_MS) {
+        const y = height - (height - shell.y) * (1 - (1 - age / RISE_MS) ** 2);
+        for (let tail = 0; tail < 4; tail++) plot(shell.x, y + tail * 2);
+        continue;
+      }
+      const t = (age - RISE_MS) / BURST_MS;
+      shell.sparks.forEach((spark, n) => {
+        if (t > 0.55 && (n + Math.floor(age / 90)) % 3 < (t - 0.55) * 7) return; // 끝으로 갈수록 깜빡이며 사라진다.
+        pen.fillStyle = spark.core ? shell.core : shell.color;
+        for (let tail = 0; tail < 4; tail++) {
+          const past = t - tail * 0.045;
+          if (past < 0) break;
+          const far = spark.reach * (1 - (1 - past) ** 3);
+          plot(shell.x + Math.cos(spark.angle) * far, shell.y + Math.sin(spark.angle) * far + reach * 0.8 * past * past, tail === 0 && t < 0.5 ? 2 : 1);
+        }
+      });
+    }
+    if (time - start < PARTY_MS) view.requestAnimationFrame(draw); else canvas.remove();
+  }
+  view.requestAnimationFrame(draw);
 }
 
 /* ---------- 작은 창: PC의 크롬, 엣지, 파이어폭스에서만 된다 ---------- */

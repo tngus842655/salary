@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>실시간 월급 카운터 | 지금 이 순간까지 번 돈</title>
+<meta name="description" content="월급과 출퇴근 시간을 넣으면 오늘 번 돈이 택시 미터기처럼 실시간으로 올라갑니다. 이번 달 번 돈, 시급, 1초에 버는 돈도 볼 수 있습니다.">
+<link rel="canonical" href="https://tngus842655.github.io/salary/">
+<link rel="icon" type="image/png" sizes="192x192" href="images/icon.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<meta name="theme-color" content="#5fa3ee">
+<meta property="og:type" content="website">
+<meta property="og:title" content="실시간 월급 카운터 | 지금 이 순간까지 번 돈">
+<meta property="og:description" content="월급과 출퇴근 시간을 넣으면 오늘 번 돈이 택시 미터기처럼 실시간으로 올라갑니다. 이번 달 번 돈, 시급, 1초에 버는 돈도 볼 수 있습니다.">
+<meta property="og:url" content="https://tngus842655.github.io/salary/">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://tngus842655.github.io/salary/images/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="서울 풍경 앞의 택시 미터기에 오늘 번 돈 84,005원이 표시된 모습">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="images/seoul.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Nanum+Gothic+Coding:wght@400;700&display=swap">
+<style>
+  :root {
+    color-scheme: light;
+    --taxi: #f08a24;
+    --taxi-dark: #c96a10;
+    --ink: #17130e;
+    --case: #16130f;
+    --case-text: #cfc6b8;
+    --led: #ff4b33;
+    --led-off: #2c1d18;
+    --go: #5fe08a;
+    --go-off: #2a332c;
+    --paper: #fffdf8;
+    --paper-line: #b9b1a3;
+    --alert: #b3261e;
+    --tile: 1000px;
+    --horse: 66px;
+    --sink: 38px; /* 남산타워 끝이 제목 아래로 오도록 풍경을 내리는 만큼 */
+    --sign: "Do Hyeon", "Malgun Gothic", sans-serif;
+    --receipt: "Nanum Gothic Coding", "D2Coding", "Malgun Gothic", monospace;
+  }
+  /* 버튼을 빠르게 두 번 눌러도 화면이 확대되지 않게 한다. 두 손가락 확대는 그대로 된다. */
+  * { box-sizing: border-box; touch-action: manipulation; }
+  body { margin: 0; background: var(--taxi); color: var(--ink); font: 16px/1.5 var(--receipt); word-break: keep-all; }
+  h1, p, dl, dd { margin: 0; }
+  input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid #0b63ce; outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* 창밖 풍경. 일하는 동안에만 흐른다. */
+  .window { position: relative; overflow: hidden; height: 346px; background: linear-gradient(#5fa3ee, #8fcdf8 70%); border-bottom: 12px solid var(--ink); }
+  .scenery { position: absolute; inset: 0 auto 0 0; width: calc(100% + var(--tile)); background: url("images/seoul.webp") repeat-x left bottom calc(-1 * var(--sink)) / var(--tile) auto; animation: drive 80s linear infinite paused; }
+  .driving .scenery { animation-play-state: running; }
+  @keyframes drive { to { transform: translateX(calc(-1 * var(--tile))); } }
+  .title { position: relative; max-width: 760px; margin: 0 auto; padding: clamp(18px, 4vh, 36px) 16px 0;
+    /* 하늘과 같은 색을 둘러, 타워가 뒤로 지나가도 글자가 또렷하게 보이게 한다. */
+    text-shadow: 0 0 4px #68abf0, 0 0 8px #68abf0, 0 0 12px #68abf0, 0 0 16px #68abf0; }
+  h1 { font: 400 clamp(36px, 10.4vw, 64px)/1.05 var(--sign); }
+  .title p { margin-top: 6px; font: 400 clamp(17px, 4.6vw, 21px)/1.35 var(--sign); }
+
+  main { position: relative; max-width: 760px; margin: -72px auto 0; padding: 0 16px 40px; }
+
+  .meter { position: relative; z-index: 1; padding: 14px clamp(14px, 3.4vw, 28px) 16px; border-radius: 16px; background: var(--case); color: var(--case-text); box-shadow: inset 0 2px 0 #4a433a, 0 14px 0 -4px var(--taxi-dark); font-family: var(--sign); }
+  .lamps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; text-align: center; font-size: 17px; }
+  .lamps li { padding: 4px 0 3px; border-radius: 5px; background: #26211b; color: #8d8375; }
+  .lamps .on { background: var(--go); color: #0d2415; }
+  .amount-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; margin-top: 8px; font-size: 19px; }
+  .switch { position: relative; display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 17px; cursor: pointer; }
+  .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .switch i { width: 40px; height: 22px; padding: 3px; border-radius: 11px; background: #4a433a; }
+  .switch i::before { content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--case-text); transition: transform .15s; }
+  .switch input:checked + i { background: var(--go); }
+  .switch input:checked + i::before { background: #0d2415; transform: translateX(18px); }
+  .switch input:focus-visible + i { outline: 3px solid #fff; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .amount { display: flex; align-items: flex-end; gap: 10px; }
+  .amount svg { flex: 1; min-width: 0; height: clamp(74px, 19vw, 144px); }
+  .amount b { font-weight: 400; font-size: clamp(24px, 6vw, 40px); line-height: 1; }
+  .seg { fill: var(--led-off); }
+  .seg.on { fill: var(--led); }
+  .track { position: relative; height: 46px; margin-top: 12px; border-bottom: 4px dotted var(--go-off); }
+  .track::after { content: ""; position: absolute; left: 0; bottom: -4px; width: calc(var(--progress) * 100%); border-bottom: 4px dotted var(--go); }
+  .horse { position: absolute; bottom: 3px; left: calc(var(--progress) * (100% - var(--horse))); width: var(--horse); height: calc(var(--horse) * 14 / 22); fill: var(--go); }
+  .horse path { display: none; }
+  .horse path.on { display: block; }
+  .times { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .times strong { font-weight: 400; color: #fff; }
+
+  /* 다른 창 위에 떠 있는 작은 창. 미터기만 옮겨 와서 창 크기에 맞춘다. */
+  .mini { --horse: min(27vh, 20vw); height: 100vh; overflow: hidden; background: var(--case); }
+  .mini .meter { display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: 8px 14px 10px; border-radius: 0; box-shadow: none; }
+  .mini .lamps, .mini .switch { display: none; }
+  .mini .amount-head { min-height: 0; margin: 0; font-size: clamp(14px, 9vh, 24px); line-height: 1.2; }
+  .mini .amount svg { height: 41vh; }
+  .mini .amount b { font-size: clamp(18px, 12vh, 40px); }
+  .mini .track { height: 19vh; margin: 0; }
+  .mini .times { margin: 0; font-size: clamp(14px, 9vh, 24px); line-height: 1.2; }
+
+  /* 미터기 아래로 나오는 영수증 */
+  .receipt { width: min(100% - 24px, 440px); margin: 0 auto; padding: 34px 20px 30px; background: var(--paper);
+    --tooth: 12px; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%; }
+  .receipt dl { display: grid; gap: 6px; }
+  .receipt dl div { display: flex; align-items: baseline; gap: 8px; }
+  .receipt dl div::before { content: ""; order: 1; flex: 1; border-bottom: 2px dotted var(--paper-line); }
+  .receipt dd { order: 2; font-weight: 700; font-size: 18px; }
+  details { margin-top: 18px; padding-top: 6px; border-top: 2px dashed var(--paper-line); }
+  summary { min-height: 44px; padding: 10px 0; font-weight: 700; cursor: pointer; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; padding-top: 4px; }
+  .fields label, legend { display: block; padding: 0; margin-bottom: 4px; }
+  .wide { grid-column: 1 / -1; }
+  .fields input:not([type="checkbox"]) { width: 100%; min-width: 0; height: 48px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 0; background: #fff; font-weight: 700; font-size: 18px; }
+  .fields input[aria-invalid="true"] { border-color: var(--alert); }
+  .unit { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .days label { position: relative; margin: 0; }
+  .days input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .days span { display: grid; place-items: center; height: 44px; border: 2px solid var(--paper-line); }
+  .days input:checked + span { border-color: var(--ink); background: var(--ink); color: #fff; font-weight: 700; }
+  .days input:focus-visible + span { outline: 3px solid #0b63ce; outline-offset: 2px; }
+  .error { color: var(--alert); font-weight: 700; }
+  .error:empty { display: none; }
+  .rule { margin-top: 16px; padding-top: 16px; border-top: 2px dashed var(--paper-line); font-size: 15px; }
+  .rule + p { margin-top: 8px; font-size: 15px; }
+
+  /* 좁은 화면에서는 시간의 '분'이 잘리므로 출근과 퇴근을 한 줄씩 놓는다. */
+  @media (max-width: 479px) {
+    .time { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; }
+    .time label { margin: 0; }
+  }
+  @media (min-width: 700px) {
+    :root { --tile: 1440px; --sink: 0px; --horse: 88px; }
+    .window { height: clamp(360px, 52vh, 440px); }
+    main { margin-top: -220px; }
+    .track { height: 60px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .scenery { animation: none; } }
+</style>
+</head>
+<body>
+<div class="window">
+  <div id="scenery" class="scenery"></div>
+  <header class="title">
+    <h1>실시간 월급 카운터</h1>
+    <p>일하는 동안 번 돈이 미터기처럼 올라갑니다</p>
+  </header>
+</div>
+
+<main>
+  <section id="meter" class="meter" aria-label="월급 미터기" style="--progress: 0">
+    <ul id="lamps" class="lamps">
+      <li data-state="before">출근 전</li>
+      <li data-state="work">근무 중</li>
+      <li data-state="done">퇴근</li>
+      <li data-state="off">쉬는 날</li>
+    </ul>
+    <div class="amount-head">
+      <p id="amount-label">오늘 번 돈</p>
+      <label id="mini-option" class="switch" hidden>작은 창 띄우기<input type="checkbox" role="switch" id="mini-switch"><i></i></label>
+    </div>
+    <div class="amount">
+      <svg id="digits" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"></svg>
+      <b aria-hidden="true">원</b>
+      <span id="amount-text" class="sr"></span>
+    </div>
+    <div class="track" aria-hidden="true"><svg id="horse" class="horse" viewBox="0 0 22 14"></svg></div>
+    <p class="times"><span id="start-time"></span><strong id="status"></strong><span id="end-time"></span></p>
+  </section>
+
+  <section class="receipt" aria-label="월급 영수증">
+    <dl>
+      <div id="month-row"><dt id="month-label">이번 달 번 돈</dt><dd id="month"></dd></div>
+      <div><dt>하루에</dt><dd id="per-day"></dd></div>
+      <div><dt>1시간에</dt><dd id="per-hour"></dd></div>
+      <div><dt>1초에</dt><dd id="per-second"></dd></div>
+    </dl>
+    <details id="settings" open>
+      <summary>내 월급과 근무 시간</summary>
+      <!-- 입력값이 주소에 붙지 않도록 form과 name을 쓰지 않는다. -->
+      <div id="fields" class="fields">
+        <div class="wide">
+          <label for="salary">월급</label>
+          <div class="unit"><input id="salary" inputmode="decimal" maxlength="9" autocomplete="off" aria-describedby="error"><span>만원</span></div>
+        </div>
+        <div class="time"><label for="start">출근</label><input id="start" type="time"></div>
+        <div class="time"><label for="end">퇴근</label><input id="end" type="time"></div>
+        <fieldset class="wide">
+          <legend>일하는 요일</legend>
+          <div class="days">
+            <label><input type="checkbox" value="1"><span>월</span></label>
+            <label><input type="checkbox" value="2"><span>화</span></label>
+            <label><input type="checkbox" value="3"><span>수</span></label>
+            <label><input type="checkbox" value="4"><span>목</span></label>
+            <label><input type="checkbox" value="5"><span>금</span></label>
+            <label><input type="checkbox" value="6"><span>토</span></label>
+            <label><input type="checkbox" value="0"><span>일</span></label>
+          </div>
+        </fieldset>
+        <p id="error" class="error wide" role="alert"></p>
+      </div>
+    </details>
+    <p class="rule">월급을 이번 달 일하는 날<span id="workdays"></span>로 나누고, 출근부터 퇴근까지 고르게 올립니다. 점심시간도 근무 시간에 넣고, 공휴일은 따로 빼지 않습니다.</p>
+    <p>입력한 내용은 이 기기에만 저장되고 다른 곳으로 보내지 않습니다.</p>
+  </section>
+</main>
+
+<script src="pay.js"></script>
+<script>
+const $ = (id, page = document) => page.getElementById(id);
+const STORE = "salary-counter";
+const DEFAULTS = { salary: 3_000_000, start: 9 * 60, end: 18 * 60, days: [1, 2, 3, 4, 5] };
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const pageTitle = document.title;
+const won = (value) => Math.floor(value + 1e-6).toLocaleString("ko-KR");
+const clock = (minutes) => [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, "0")).join(":");
+const minutesOf = (text) => { const [h, m] = text.split(":").map(Number); return h * 60 + m; };
+
+/* ---------- 설정 ---------- */
+function problemWith({ salary, start, end, days }) {
+  if (!(salary >= 10_000 && salary <= 1_000_000_000)) return ["salary", "월급은 만원 단위로 넣어 주세요. 300만원이면 300입니다."];
+  if (!Number.isInteger(start)) return ["start", "출근 시간을 넣어 주세요."];
+  if (!Number.isInteger(end)) return ["end", "퇴근 시간을 넣어 주세요."];
+  if (start === end) return ["end", "출근과 퇴근 시간이 같습니다. 다르게 넣어 주세요."];
+  if (!days.length) return ["days", "일하는 요일을 하루 이상 골라 주세요."];
+  return null;
+}
+
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE));
+    if (saved && Array.isArray(saved.days) && !problemWith(saved)) return saved;
+  } catch { /* 저장소를 못 쓰거나 값이 깨졌으면 기본값으로 시작한다. */ }
+  return null;
+}
+
+const dayBoxes = [...document.querySelectorAll(".days input")];
+const saved = load();
+let settings = saved ?? DEFAULTS;
+$("settings").open = !saved;
+$("salary").value = settings.salary / 10_000;
+$("start").value = clock(settings.start);
+$("end").value = clock(settings.end);
+for (const box of dayBoxes) box.checked = settings.days.includes(Number(box.value));
+
+$("fields").addEventListener("input", () => {
+  const next = {
+    salary: Math.round(Number($("salary").value.replaceAll(",", "")) * 10_000),
+    start: minutesOf($("start").value),
+    end: minutesOf($("end").value),
+    days: dayBoxes.filter((box) => box.checked).map((box) => Number(box.value)),
+  };
+  const problem = problemWith(next);
+  $("error").textContent = problem?.[1] ?? "";
+  for (const id of ["salary", "start", "end"]) $(id).setAttribute("aria-invalid", problem?.[0] === id);
+  if (problem) return;
+  settings = next;
+  try { localStorage.setItem(STORE, JSON.stringify(next)); } catch { /* 저장이 막혀 있어도 계산은 계속한다. */ }
+  render();
+});
+
+/* ---------- 미터기 숫자 ---------- */
+const SEGMENTS = [ // 위, 오른쪽 위, 오른쪽 아래, 아래, 왼쪽 아래, 왼쪽 위, 가운데
+  "M12 7l6-6h24l6 6-6 6H18z", "M52 11l6 6v24l-6 6-6-6V17z", "M52 53l6 6v24l-6 6-6-6V59z", "M12 93l6-6h24l6 6-6 6H18z",
+  "M8 53l6 6v24l-6 6-6-6V59z", "M8 11l6 6v24l-6 6-6-6V17z", "M12 50l6-6h24l6 6-6 6H18z",
+];
+const LIT = ["012345", "12", "01346", "01236", "1256", "02356", "023456", "012", "0123456", "012356"];
+const DIGIT = 66, COMMA = 18;
+
+function layDigits(svg, count) {
+  if (Number(svg.dataset.count) === count) return;
+  let x = 10, markup = "";
+  for (let left = count; left > 0; left--) {
+    markup += `<g transform="translate(${x})">${SEGMENTS.map((d) => `<path class="seg" d="${d}"/>`).join("")}</g>`;
+    x += DIGIT;
+    if (left > 1 && left % 3 === 1) {
+      markup += `<path class="seg comma" d="M${x} 87h11v12l-7 11h-6l2-11z"/>`;
+      x += COMMA;
+    }
+  }
+  svg.setAttribute("viewBox", `0 0 ${x + 6} 112`);
+  svg.innerHTML = `<g transform="translate(6) skewX(-4)">${markup}</g>`;
+  svg.dataset.count = count;
+}
+
+function showNumber(svg, value, highest) {
+  const text = String(Math.floor(value + 1e-6));
+  layDigits(svg, Math.max(6, text.length, String(Math.floor(highest)).length));
+  const cells = [...svg.querySelectorAll("g > g")];
+  cells.forEach((cell, i) => {
+    const digit = text[i - (cells.length - text.length)];
+    if (cell.dataset.digit === String(digit)) return;
+    cell.dataset.digit = digit;
+    [...cell.children].forEach((segment, n) => segment.classList.toggle("on", digit !== undefined && LIT[digit].includes(n)));
+    const comma = cell.nextElementSibling;
+    if (comma?.classList.contains("comma")) comma.classList.toggle("on", digit !== undefined);
+  });
+}
+
+/* ---------- 달리는 말: 첫 그림은 서 있는 모습, 나머지는 달리는 순서 ---------- */
+const HORSE_BODY = [
+  "...............#.#....",
+  "..............#####...",
+  ".............#######..",
+  "............#########.",
+  "...........######..##.",
+  ".##.......######......",
+  "####.###########......",
+  "#..#############......",
+  "#..#############......",
+  "...#############......",
+];
+const HORSE_LEGS = [
+  ["...####....####.......", "...#..#....#..#.......", "...#..#....#..#.......", "...##.##...##.##......"],
+  ["..####......#####.....", ".##.#.........#.##....", "##..##.........#..##..", "#.................#..."],
+  ["...####....#####......", "...##.#.....#..##.....", "....#..#....##..#.....", "....##.......#........"],
+  ["....####..####........", ".....#.##.##.#........", "......##.##.##........", ".......#.#............"],
+  ["...####.....####......", "..#..##......#.##.....", ".##...#.....##..##....", "......##....#........."],
+];
+$("horse").innerHTML = HORSE_LEGS.map((legs) => {
+  const dots = [...HORSE_BODY, ...legs].flatMap((row, y) => [...row].map((c, x) => (c === "#" ? `M${x} ${y}h.86v.86h-.86z` : "")));
+  return `<path d="${dots.join("")}"/>`;
+}).join("");
+let frame = 0;
+let mini = null; // 떠 있는 작은 창
+
+/* ---------- 화면 ---------- */
+function setText(id, text, page) {
+  const element = $(id, page);
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function countdown(ms) {
+  const total = Math.ceil(ms / 1000);
+  return [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60].map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":");
+}
+
+// page는 원래 화면이나 작은 창의 document
+function drawMeter(page, pay, amount, highest, label) {
+  for (const lamp of $("lamps", page).children) {
+    const on = lamp.dataset.state === pay.state;
+    lamp.classList.toggle("on", on);
+    if (on) lamp.setAttribute("aria-current", "true"); else lamp.removeAttribute("aria-current");
+  }
+  setText("amount-label", label, page);
+  showNumber($("digits", page), amount, highest);
+  setText("amount-text", `${won(amount)}원`, page);
+  $("meter", page).style.setProperty("--progress", pay.progress.toFixed(5));
+  setText("start-time", clock(settings.start), page);
+  setText("end-time", clock(settings.end), page);
+  setText("status", {
+    before: () => `출근까지 ${countdown(pay.untilStart)}`,
+    work: () => `퇴근까지 ${countdown(pay.untilEnd)}`,
+    done: () => "수고하셨습니다",
+    off: () => "푹 쉬세요",
+  }[pay.state](), page);
+  [...$("horse", page).children].forEach((path, i) => path.classList.toggle("on", i === frame));
+}
+
+function render() {
+  const pay = PAY.snapshot(settings, new Date());
+  const off = pay.state === "off";
+  const working = pay.state === "work";
+  const amount = off ? pay.month : pay.today;
+  const monthLabel = `${pay.monthNumber}월에 번 돈`;
+
+  frame = working && !calm.matches ? (frame % (HORSE_LEGS.length - 1)) + 1 : 0;
+  for (const page of mini ? [document, mini.document] : [document]) {
+    drawMeter(page, pay, amount, off ? settings.salary : pay.daily, off ? monthLabel : "오늘 번 돈");
+  }
+
+  document.body.classList.toggle("driving", working);
+  $("month-row").hidden = off;
+  setText("month-label", monthLabel);
+  setText("month", `${won(pay.month)}원`);
+  setText("per-day", `${won(pay.daily)}원`);
+  setText("per-hour", `${won(pay.perHour)}원`);
+  setText("per-second", `${pay.perSecond.toFixed(2)}원`);
+  setText("workdays", ` ${pay.workdays}일`);
+
+  // 다른 탭을 보고 있을 때만 탭 제목에 금액을 띄운다. 검색 결과에 금액이 제목으로 잡히지 않게 하려는 것이기도 하다.
+  document.title = document.hidden ? `${won(amount)}원 | 월급 카운터` : pageTitle;
+}
+
+/* ---------- 작은 창: PC의 크롬, 엣지, 파이어폭스에서만 된다 ---------- */
+// 브라우저는 사용자가 누른 순간에만 작은 창을 열어 준다. 그래서 탭을 넘길 때 저절로 띄우지 못하고, 스위치로 켜 둔다.
+const TICK = 110;
+let ticker = null;
+let timer = setInterval(render, TICK);
+
+// 브라우저는 안 보이는 페이지의 타이머를 1초에 한 번 정도로 늦춘다.
+// 작은 창이 떠 있는 동안에는 숫자가 끊기지 않도록, 늦춰지지 않는 워커가 대신 박자를 맞춘다.
+function tickInWorker(on) {
+  clearInterval(timer);
+  ticker?.terminate();
+  ticker = null;
+  if (on) {
+    const code = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${TICK})`], { type: "text/javascript" }));
+    ticker = new Worker(code);
+    ticker.onmessage = render;
+    URL.revokeObjectURL(code);
+  } else {
+    timer = setInterval(render, TICK);
+  }
+}
+
+async function openMini() {
+  const opened = await documentPictureInPicture.requestWindow({ width: 340, height: 240 });
+  const page = opened.document;
+  page.documentElement.lang = "ko";
+  page.title = "월급 카운터";
+  for (const style of document.querySelectorAll('style, link[rel="stylesheet"]')) page.head.append(style.cloneNode(true));
+  page.body.className = "mini";
+  page.body.append($("meter").cloneNode(true));
+  opened.addEventListener("pagehide", () => {
+    mini = null;
+    $("mini-switch").checked = false;
+    tickInWorker(false);
+  }, { once: true });
+  mini = opened;
+  tickInWorker(true);
+}
+
+if ("documentPictureInPicture" in window) {
+  $("mini-option").hidden = false;
+  $("mini-switch").checked = false; // 새로고침하면 작은 창이 닫히므로, 브라우저가 기억한 체크도 지운다.
+  $("mini-switch").addEventListener("change", (event) => {
+    if (event.target.checked) openMini().catch(() => { event.target.checked = false; });
+    else mini?.close();
+  });
+}
+
+document.addEventListener("visibilitychange", render);
+render();
+</script>
+</body>
+</html>

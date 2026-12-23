@@ -116,7 +116,7 @@
   .mini .track { height: 19vh; margin: 0; }
   .mini .zzz { transform: translateY(3px); } /* 숫자가 바로 위에 있어서 조금 내린다. */
   .mini .times { margin: 0; font-size: clamp(14px, 9vh, 24px); line-height: 1.2; }
-  /* 진하기: 낮출수록 색이 빠지면서 창 제목줄과 같은 색에 묻힌다. 말은 움직여서 눈에 띄므로 먼저 사라진다. */
+  /* 투명도: 높일수록(--strength가 낮을수록) 색이 빠지면서 창 제목줄과 같은 색에 묻힌다. 말은 움직여서 눈에 띄므로 먼저 사라진다. */
   .mini { --strength: 1; background: color-mix(in srgb, var(--case) calc(var(--strength) * 100%), var(--fade-to, #202124)); }
   .mini .meter { background: none; }
   .mini :is(.amount-head p, .amount, .track, .times) { opacity: var(--strength); filter: grayscale(calc(1 - var(--strength))); }
@@ -429,7 +429,7 @@ $("horse").innerHTML = HORSE_LEGS.map((legs) => dots([...HORSE_BODY, ...legs])).
   + `<g>${dots(HORSE_ASLEEP)}${dots(Z_SMALL, 21, 4, "zzz")}${dots(Z_SMALL, 27, 1, "zzz")}${dots(Z_BIG, 33, -2, "zzz")}</g>`;
 let frame = 0;
 let mini = null; // 떠 있는 작은 창
-const look = loadLook(); // 작은 창의 진하기와 배경색
+const look = loadLook(); // 작은 창의 투명도와 배경색. strength는 투명도의 반대로, 1이면 전혀 투명하지 않다.
 let lastState = null; // 근무가 끝나는 순간을 알아내려고 기억하는 직전 상태
 
 /* ---------- 화면 ---------- */
@@ -583,7 +583,7 @@ function tickInWorker(on) {
   }
 }
 
-/* 작은 창 꾸미기: 남의 눈에 띄지 않도록 진하기와 배경색을 바꾼다. */
+/* 작은 창 꾸미기: 남의 눈에 띄지 않도록 투명도와 배경색을 바꾼다. */
 const TINTS = [[null, "까만색"], ["#ffffff", "흰색"], ["#f0f0f0", "밝은 회색"], ["#a8c2d9", "하늘색"], ["#3c3f44", "진한 회색"]];
 const lowKey = () => look.strength < 1 || look.color !== null;
 
@@ -616,7 +616,7 @@ function dressMini(change = {}) {
 function addMiniTools(page) {
   const tools = page.createElement("div");
   tools.className = "tools";
-  tools.innerHTML = `<button type="button" class="dot" aria-label="배경색" title="배경색" aria-expanded="false"></button><label>진하기<input type="range" min="10" max="100" step="5" value="${look.strength * 100}"></label>`;
+  tools.innerHTML = `<button type="button" class="dot" aria-label="배경색" title="배경색" aria-expanded="false"></button><label>투명도<input type="range" min="0" max="90" step="5" value="${Math.round((1 - look.strength) * 100)}"></label>`;
   page.querySelector(".amount-head").append(tools);
 
   const palette = page.createElement("div");
@@ -630,7 +630,7 @@ function addMiniTools(page) {
   const show = (open) => { palette.hidden = !open; opener.setAttribute("aria-expanded", open); };
   opener.addEventListener("click", () => show(palette.hidden));
   page.documentElement.addEventListener("mouseleave", () => show(false));
-  tools.querySelector("input").addEventListener("input", (event) => dressMini({ strength: event.target.value / 100 }));
+  tools.querySelector("input").addEventListener("input", (event) => dressMini({ strength: (100 - event.target.value) / 100 }));
   palette.addEventListener("click", async ({ target }) => {
     if (target.matches(".dot")) dressMini({ color: target.dataset.color || null });
     if (!target.matches(".pick")) return;

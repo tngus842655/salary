@@ -127,9 +127,13 @@
   .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; padding-top: 4px; }
   .fields label, legend { display: block; padding: 0; margin-bottom: 4px; }
   .wide { grid-column: 1 / -1; }
-  .fields input:not([type="checkbox"]) { width: 100%; min-width: 0; height: 48px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 0; background: #fff; font-weight: 700; font-size: 18px; }
-  .fields input[aria-invalid="true"] { border-color: var(--alert); }
-  .unit { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  /* 아이폰은 시간 칸을 정해 준 폭보다 넓게 그리기도 해서, 테두리는 바깥 상자에 두고 넘치는 부분은 가린다. */
+  .box { position: relative; display: flex; height: 48px; border: 2px solid var(--ink); background: #fff; overflow: hidden; }
+  .box:focus-within { outline: 3px solid #0b63ce; outline-offset: 2px; }
+  .box:has([aria-invalid="true"]) { border-color: var(--alert); }
+  .box input { appearance: none; flex: 1; width: 100%; min-width: 0; height: 100%; margin: 0; padding: 0 12px; border: 0; border-radius: 0; outline: 0; background: none; font-weight: 700; font-size: 18px; text-align: left; }
+  .box input::-webkit-date-and-time-value { margin: 0; text-align: left; }
+  .box span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
   fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
   .days label { position: relative; margin: 0; }
@@ -137,17 +141,19 @@
   .days span { display: grid; place-items: center; height: 44px; border: 2px solid var(--paper-line); }
   .days input:checked + span { border-color: var(--ink); background: var(--ink); color: #fff; font-weight: 700; }
   .days input:focus-visible + span { outline: 3px solid #0b63ce; outline-offset: 2px; }
+  .fields .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: -6px 0; cursor: pointer; }
+  .check input { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); cursor: pointer; }
   .error { color: var(--alert); font-weight: 700; }
   .error:empty { display: none; }
   .rule { margin-top: 16px; padding-top: 16px; border-top: 2px dashed var(--paper-line); font-size: 15px; }
   .rule ~ p { margin-top: 8px; font-size: 15px; }
   .rule ~ p a { color: inherit; }
 
-  /* 좁은 화면에서는 시간의 '분'이 잘리므로 출근과 퇴근을 한 줄씩 놓는다. */
+  /* 좁은 화면에서는 시계 그림 때문에 시간의 '분'이 잘리므로 그림을 뺀다. */
   @media (max-width: 479px) {
-    .time { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; }
-    .time label { margin: 0; }
+    .box input::-webkit-calendar-picker-indicator { display: none; }
   }
+  @media (max-width: 359px) { .fields { grid-template-columns: minmax(0, 1fr); } }
   @media (min-width: 700px) {
     :root { --tile: 1440px; --sink: 0px; --horse: 88px; }
     .window { height: clamp(360px, 52vh, 440px); }
@@ -177,6 +183,7 @@
     <div class="amount-head">
       <p id="amount-label">오늘 번 돈</p>
       <label id="mini-option" class="switch" hidden>작은 창 띄우기<input type="checkbox" role="switch" id="mini-switch"><i></i></label>
+      <label id="awake-option" class="switch" hidden><span id="awake-text">화면 켜두기</span><input type="checkbox" role="switch" id="awake-switch"><i></i></label>
     </div>
     <div class="amount">
       <svg id="digits" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"></svg>
@@ -200,10 +207,10 @@
       <div id="fields" class="fields">
         <div class="wide">
           <label for="salary">월급</label>
-          <div class="unit"><input id="salary" inputmode="decimal" maxlength="9" autocomplete="off" aria-describedby="error"><span>만원</span></div>
+          <div class="box"><input id="salary" inputmode="decimal" maxlength="9" autocomplete="off" aria-describedby="error"><span>만원</span></div>
         </div>
-        <div class="time"><label for="start">출근</label><input id="start" type="time"></div>
-        <div class="time"><label for="end">퇴근</label><input id="end" type="time"></div>
+        <div><label for="start">출근</label><div class="box"><input id="start" type="time"></div></div>
+        <div><label for="end">퇴근</label><div class="box"><input id="end" type="time"></div></div>
         <fieldset class="wide">
           <legend>일하는 요일</legend>
           <div class="days">
@@ -216,20 +223,22 @@
             <label><input type="checkbox" value="0"><span>일</span></label>
           </div>
         </fieldset>
+        <label class="check wide"><input type="checkbox" id="works-holidays">공휴일에도 일해요</label>
         <p id="error" class="error wide" role="alert"></p>
       </div>
     </details>
-    <p class="rule">월급을 이번 달 일하는 날<span id="workdays"></span>로 나누고, 출근부터 퇴근까지 고르게 올립니다. 점심시간도 근무 시간에 넣고, 공휴일은 따로 빼지 않습니다.</p>
+    <p class="rule">월급을 이번 달 일하는 날<span id="workdays"></span>로 나누고, 출근부터 퇴근까지 고르게 올립니다. 점심시간도 근무 시간에 넣습니다.</p>
     <p>입력한 내용은 이 기기에만 저장되고 다른 곳으로 보내지 않습니다.</p>
     <p>방문자 수를 알기 위해 <a href="https://www.google.com/policies/privacy/partners/" target="_blank" rel="noopener">구글 애널리틱스</a>를 쓰며, 이때 쿠키가 저장됩니다.</p>
   </section>
 </main>
 
+<script src="holidays.js"></script>
 <script src="pay.js"></script>
 <script>
 const $ = (id, page = document) => page.getElementById(id);
 const STORE = "salary-counter";
-const DEFAULTS = { salary: 3_000_000, start: 9 * 60, end: 18 * 60, days: [1, 2, 3, 4, 5] };
+const DEFAULTS = { salary: 3_000_000, start: 9 * 60, end: 18 * 60, days: [1, 2, 3, 4, 5], worksHolidays: false };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const pageTitle = document.title;
 const won = (value) => Math.floor(value + 1e-6).toLocaleString("ko-KR");
@@ -262,6 +271,7 @@ $("salary").value = settings.salary / 10_000;
 $("start").value = clock(settings.start);
 $("end").value = clock(settings.end);
 for (const box of dayBoxes) box.checked = settings.days.includes(Number(box.value));
+$("works-holidays").checked = Boolean(settings.worksHolidays);
 
 $("fields").addEventListener("input", () => {
   const next = {
@@ -269,6 +279,7 @@ $("fields").addEventListener("input", () => {
     start: minutesOf($("start").value),
     end: minutesOf($("end").value),
     days: dayBoxes.filter((box) => box.checked).map((box) => Number(box.value)),
+    worksHolidays: $("works-holidays").checked,
   };
   const problem = problemWith(next);
   $("error").textContent = problem?.[1] ?? "";
@@ -374,13 +385,14 @@ function drawMeter(page, pay, amount, highest, label) {
     before: () => `출근까지 ${countdown(pay.untilStart)}`,
     work: () => `퇴근까지 ${countdown(pay.untilEnd)}`,
     done: () => "수고하셨습니다",
-    off: () => "푹 쉬세요",
+    off: () => pay.holiday ?? "푹 쉬세요",
   }[pay.state](), page);
   [...$("horse", page).children].forEach((path, i) => path.classList.toggle("on", i === frame));
 }
 
 function render() {
-  const pay = PAY.snapshot(settings, new Date());
+  const holidays = settings.worksHolidays ? {} : window.HOLIDAYS;
+  const pay = PAY.snapshot({ ...settings, holidays }, new Date());
   const off = pay.state === "off";
   const working = pay.state === "work";
   const amount = off ? pay.month : pay.today;
@@ -507,7 +519,35 @@ async function openMini() {
   tickInWorker(true);
 }
 
-if ("documentPictureInPicture" in window) {
+/* ---------- 화면 켜두기: 휴대폰과 태블릿 ---------- */
+let awake = null; // 화면이 꺼지지 않게 잡아 둔 잠금
+
+// 다른 앱으로 가면 잠금이 저절로 풀린다. 그래서 스위치를 바꿀 때와 화면이 다시 보일 때마다 부른다.
+async function keepAwake() {
+  const wanted = () => $("awake-switch").checked && !document.hidden;
+  if (wanted() && (!awake || awake.released)) {
+    try {
+      const lock = await navigator.wakeLock.request("screen");
+      awake?.release();
+      awake = lock;
+    } catch {
+      if (document.hidden) return; // 요청하는 사이에 화면이 가려진 것이라, 돌아오면 다시 요청한다.
+      $("awake-switch").checked = false;
+      setText("awake-text", "지금은 켤 수 없어요"); // 배터리 절약 모드 등
+    }
+  }
+  if (!wanted()) awake?.release();
+}
+
+const handheld = matchMedia("(pointer: coarse)").matches;
+if (handheld && "wakeLock" in navigator) {
+  $("awake-option").hidden = false;
+  $("awake-switch").checked = false; // 배터리를 더 쓰므로 새로 열 때마다 꺼진 채로 시작한다.
+  $("awake-switch").addEventListener("change", () => { setText("awake-text", "화면 켜두기"); keepAwake(); });
+  document.addEventListener("visibilitychange", keepAwake);
+}
+
+if (!handheld && "documentPictureInPicture" in window) {
   $("mini-option").hidden = false;
   $("mini-switch").checked = false; // 새로고침하면 작은 창이 닫히므로, 브라우저가 기억한 체크도 지운다.
   $("mini-switch").addEventListener("change", (event) => {
